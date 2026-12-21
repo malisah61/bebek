@@ -1,0 +1,2 @@
+<resources><style name="Tema" parent="android:Theme.Material.NoActionBar">
+<item name="android:statusBarColor">#12131f</item><item name="android:navigationBarColor">#12131f</item><item name="android:windowBackground">@android:color/black</item></style></resources>

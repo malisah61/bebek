@@ -1,0 +1,30 @@
+name: Yayınla
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: yayin, cancel-in-progress: false }
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: gh-pages dalına koy
+        run: |
+          cp -r www /tmp/site && cd /tmp/site && touch .nojekyll
+          sed -i "s/__VER__/${GITHUB_SHA::8}/" sw.js
+          git init -q -b gh-pages && git add -A
+          git -c user.name=ninni -c user.email=actions@github.com commit -qm "Site ${GITHUB_SHA::8}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" gh-pages
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.10.2' }
+      - run: cd android && gradle --no-daemon assembleRelease && cp app/build/outputs/apk/release/app-release.apk ../ninni.apk
+      - name: Sürüm olarak yayınla
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "v1.0.${{ github.run_number }}" ninni.apk --target "$GITHUB_SHA" --latest --title "Ninni 1.0.${{ github.run_number }}" --notes "Android için ninni.apk dosyasını indirip aç."
