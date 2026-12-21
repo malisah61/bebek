@@ -42,3 +42,4 @@ dialog{border:0;padding:0;background:var(--card);color:var(--ink);width:100%;max
 #toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:14px;opacity:0;pointer-events:none;transition:.2s;z-index:9;max-width:88vw;width:max-content;font-size:15px}#toast.on{opacity:1;transform:translate(-50%,0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .quick .span{grid-column:1/-1}
+.log .ro{cursor:default}.hint .b{margin-top:10px}

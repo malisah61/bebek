@@ -24,7 +24,7 @@ const sleeping=()=>evs('sleep').filter(e=>!e.end).pop();
 const nursing=()=>evs('feed').filter(e=>e.live).pop();
 const isNight=e=>{const h=new Date(e.t).getHours();return h>=19||h<7};
 const nkey=t=>dkey(t-12*HR);
-function lastWake(){const s=evs('sleep').filter(e=>e.end);return s.length?Math.max(...s.map(e=>e.end)):0}
+function lastWake(){const s=evs('sleep').filter(e=>e.end);return Math.max(S.woke||0,...s.map(e=>e.end))}
 
 /* ---------- yaş ---------- */
 const birth=()=>dstart(S.baby.birth);
@@ -49,10 +49,21 @@ function wakeWin(){const [,lo,hi]=WAKE.find(w=>ageM()<w[0]),s=evs('sleep').filte
  const c=Math.min(hi*1.2,Math.max(lo*.8,(med(g)+(lo+hi)/2)/2)),w=(hi-lo)/4;return{lo:c-w,hi:c+w,own:1}}
 const afterNoon=t=>{const d=new Date(t);return((d.getHours()*60+d.getMinutes())-720+1440)%1440};
 const mclock=m=>{m=Math.round((m+720)%1440/5)*5%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
-function bedAdvice(){const d=done(5);if(d.length<3)return null;const put=med(d.map(x=>afterNoon(x.bed)-(x.lat||0))),L=d.slice(-3).map(x=>x.lat).filter(x=>x!=null);let m=put,why='Son gecelerde yatırdığın saatlerin ortası.';
+const toNoon=v=>afterNoon(new Date('2026-01-01T'+v).getTime());
+// Kayıt birikmeden önce: ailenin söylediği düzen, o da yoksa yaşa göre pratik aralık (klinik norm değil).
+function firstAdvice(){const n=done(5).length,m=ageM(),k=n?` ${n}/3 gece kaydedildi, 3 gecede kendi kayıtlarına geçer.`:' 3 gecelik kayıttan sonra kendi düzenine göre netleşir.';
+ if(S.usual?.bed)return{first:1,t:S.usual.bed,m:toNoon(S.usual.bed),why:'Söylediğin, genelde uykuya daldığı saat. Bugün bu saate yakın yatır, öne çekmeye çalışma.'+k};
+ const[a,b]=m<3?[540,660]:m<6?[450,540]:[420,510];return{first:1,t:mclock(a)+'–'+mclock(b),m:(a+b)/2,why:'Yaşa göre kaba bir başlangıç. Saat yerine uyku işaretlerine bak.'+k}}
+function dayPlan(){const now=Date.now(),h=new Date().getHours();if(ageM()<3||h<5||h>=19)return'';const sl=sleeping();let w=lastWake();if(!sl&&(!w||now-w>14*HR))return'';
+ const W=wakeWin(),mid=(W.lo+W.hi)/2*MIN,naps=evs('sleep').filter(e=>e.end&&!isNight(e)&&e.t>now-8*DAY).map(e=>e.end-e.t),nap=naps.length>=5?med(naps):HR;
+ if(sl)w=Math.max(now,sl.t+nap);const a=bedAdvice(),bed=dstart(dkey(now))+(720+a.m)*MIN,out=[];let t=Math.max(w+mid,now);
+ while(out.length<5&&t+nap+W.lo*MIN<=bed){out.push(t);t+=nap+mid}
+ const r=x=>hm(Math.round(x/(5*MIN))*5*MIN);
+ return card('Bugünün taslağı',`<ul class="log">${out.map(x=>`<li class="ro"><i class="t-sleep"></i><time>~${r(x)}</time><span>Gündüz uykusu</span></li>`).join('')}<li class="ro"><i class="t-feed"></i><time>~${r(bed-40*MIN)}</time><span>Akşam rutini</span></li><li class="ro"><i class="t-sleep"></i><time>~${r(bed)}</time><span>Gece uykusu</span></li></ul><p class="mut">Kaba bir tahmin; her uyanışta kendini yeniler. Uyku işareti görürsen saati bekleme.</p>`)}
+function bedAdvice(){const d=done(5);if(d.length<3)return firstAdvice();const put=med(d.map(x=>afterNoon(x.bed)-(x.lat||0))),L=d.slice(-3).map(x=>x.lat).filter(x=>x!=null);let m=put,why='Son gecelerde yatırdığın saatlerin ortası.';
  if(ageM()>=6&&L.length>=2){const l=avg(L);if(l>30){m+=15;why=`Uykuya dalması ortalama ${Math.round(l)} dk sürüyor. Uykusu birikmeden yatıyor olabilir; 15 dk geç dene.`}
   else if(L.every(x=>x<=15)&&put>450){m-=15;why=`Kolay dalıyor (ortalama ${Math.round(l)} dk). 15 dk öne alabilirsin.`}else why=`Uykuya dalması ortalama ${Math.round(l)} dk. Bu saat iyi görünüyor, değiştirme.`}
- return{t:mclock(Math.min(630,Math.max(390,m))),why}}
+ m=Math.min(630,Math.max(390,m));return{t:mclock(m),m,why}}
 
 /* ---------- ekran parçaları ---------- */
 const ic={ay:'<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"/>',ev:'<path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Z"/>',fidan:'<path d="M12 20v-9M12 13c0-4-3-6-7-6 0 4 3 6 7 6ZM12 11c0-4 3-6 7-6 0 4-3 6-7 6Z"/>',grafik:'<path d="M5 20V11M12 20V5M19 20v-6"/>',kitap:'<path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2ZM12 6v14"/>'};
@@ -74,6 +85,7 @@ function vBugun(){const sl=sleeping(),nu=nursing(),lw=lastWake(),w=wakeWin(),k=d
   if(Date.now()-S.settling>30*MIN)hint='30 dakikayı geçti. Zorlama: loş ışıkta 10–15 dakika sakin vakit geçirip yeniden dene.'}
  else{mid=lw&&Date.now()-lw<20*HR?`<small>Uyanık</small><b>${tick(lw)}</b>`:`<small>Hazır olunca başla</small><b>Merhaba</b>`;act=btn('settle','Uykuya hazırlanıyor','big')+btn('asleep','Uyudu','sec');
   if(lw&&Date.now()-lw<20*HR&&!nightNow){const a=lw+w.lo*MIN,b=lw+w.hi*MIN;hint=`Uykusu <b>${hm(a)}–${hm(b)}</b> arasında gelebilir${Date.now()>b?' (geçti, işaretlerine bak)':''}. ${w.own?'Son 8 günün kendi düzeninden hesaplandı.':'Yaşa göre kaba tahmin; saat yerine bebeğine bak.'}`}}
+ if(!sl&&!S.settling&&!nightNow&&!(lw&&Date.now()-lw<20*HR))hint='Bugünkü önerileri hemen görmek için en son kaçta uyandığını yaz.'+btn('woke','En son kaçta uyandı?','sec wide');
  const ds=daySleep(k),tot=ds.reduce((x,y)=>x+y[1]-y[0],0),f=evs('feed').filter(e=>dkey(e.t)===k),d=evs('diaper').filter(e=>dkey(e.t)===k);
  let s=`<header class="top"><div><h1>${esc(S.baby.name)}</h1><p>${ageText()}</p></div><button class="gear" data-a="settings" aria-label="Ayarlar">Ayarlar</button></header>`;
  s+=`<div class="ringwrap">${ring(k)}<div class="mid">${mid}</div></div><div class="acts">${act}${btn('manual','Saati elle gir','ghost')}</div>${hint?`<p class="hint">${hint}</p>`:''}`;
@@ -81,12 +93,13 @@ function vBugun(){const sl=sleeping(),nu=nursing(),lw=lastWake(),w=wakeWin(),k=d
  s+=nu?card('',`<div class="row"><p><b>${nu.kind==='sol'?'Sol':'Sağ'} meme</b> · ${tick(nu.t)}</p><div class="row">${btn('edit','Saat','ghost',`data-v="${nu.id}"`)}${btn('nurseEnd','Bitti','sec')}</div></div>`):'';
  s+=`<div class="quick">${btn('nurse','Sol meme','','data-v="sol"')}${btn('nurse','Sağ meme','','data-v="sag"')}${btn('bottle','Biberon')}${btn('diaper','Bez')}${btn('solid','Ek gıda')}${btn('mood','Ruh hali')}${btn('manualNurse','Geçmiş emzirme ekle','span')}</div>`;
  s+=`<div class="stats"><div><b>${dur(tot)}</b><small>uyku, bugün</small></div><div><b>${f.length}</b><small>beslenme</small></div><div><b>${d.length}</b><small>bez</small></div></div>`;
+ s+=dayPlan();
  const now=PHASES.filter(p=>dueWeek()>=p[0]&&dueWeek()<=p[1])[0];if(now)s+=card('Bu dönemde',`<p><b>${now[2]}.</b> ${now[3]}</p><p>${now[4]}</p>`);
  return s}
 
 function planDay(){return S.plan?Math.floor((dstart(dkey(Date.now()))-dstart(S.plan.start)+2*HR)/DAY)+1:0}
 function vUyku(){const m=ageM(),b=bedAdvice();let s='<h1 class="pg">Uyku</h1>';
- s+=card('Bu akşam',(b?`<p class="huge">${b.t}</p><p>${b.why}</p>`:`<p>Yatırma saati önerisi için üç gecelik kayıt gerekiyor (${done(5).length}/3).</p>`)+btn('routine','Rutini başlat','wide'));
+ s+=card('Bu akşam',`<p class="huge">${b.t}</p><p>${b.why}</p>`+(b.first?btn('usual',S.usual?'Düzeni değiştir':'Genelde kaçta uyuyor?','sec wide'):'')+btn('routine','Rutini başlat','wide'));
  if(S.plan){const d=planDay(),mx=m>=6?14:7,p=PLAN.find(x=>d>=x.d[0]&&d<=x.d[1]);
   if(d>mx||!p){const a=done(30).filter(x=>x.k<addDay(S.plan.start,3)&&x.k>=S.plan.start),z=done(5);
    s+=card('Plan tamamlandı',(a.length&&z.length?`<div class="cmp">${[['Gece uykusu',x=>x.total,dur],['Uyanma',x=>x.wakes,x=>num(x)],['En uzun uyku',x=>x.longest,dur]].map(([n,f,g])=>`<div><small>${n}</small><span>${g(avg(a.map(f)))} → <b>${g(avg(z.map(f)))}</b></span></div>`).join('')}</div><p class="mut">İlk 3 gece → son ${z.length} gece. Değişimin bir kısmı büyümenin kendisi olabilir.</p>`:'<p>Karşılaştırmak için yeterli gece kaydı yok.</p>')+`<p>İşe yarayan rutini koru. ${m<6?'Yatma saati ve destek adımları 6. aydan sonra açılır.':''}</p>`+btn('planStop','Planı kapat','sec wide'))}
@@ -212,7 +225,9 @@ const A={
  solid(){open('<h2>Ek gıda</h2>'+fld('Ne yedi?','txt','text','','maxlength="80"')+(ageM()<4?'<p class="mut">4 aydan önce ek gıda önerilmez; başlamadan doktoruna danış.</p>':'')+(ageM()<12?'<p class="mut">1 yaşından önce bal verme.</p>':'')+saat()+ok,f=>{add('feed',{t:at(f),kind:'ek',txt:f.get('txt')})})},
  mood(){open('<h2>Bugün nasıldı?</h2>'+chips('v',MOOD,1)+saat()+ok,f=>{const t=at(f),k=dkey(t),x=evs('mood').find(e=>dkey(e.t)===k);x?put({...x,t,v:+f.get('v')}):add('mood',{t,v:+f.get('v')})})},
  note(){open('<h2>Not</h2>'+fld('Not','txt','text','','required maxlength="200"')+saat()+ok,f=>{const t=new Date(day+'T'+f.get('at')).getTime();if(t>Date.now())return'Saat gelecekte olamaz.';add('note',{txt:f.get('txt'),t})})},
- manual(){manualSleep()},manualNurse(){manualNurse()},grow(){growForm()},addSleep(){const b=day===dkey(Date.now())?Date.now()-HR:dstart(day)+14*HR;editSleep({id:uid(),type:'sleep',t:b-HR,end:b},1)},
+ manual(){manualSleep()},
+ woke(){open('<h2>En son kaçta uyandı?</h2><p class="mut">Sabah kalkışı ya da son gündüz uykusundan uyanışı.</p>'+saat('Uyandı')+ok,f=>{const t=at(f);if(Date.now()-t>14*HR)return'14 saatten önce görünüyor, saati kontrol et.';S.woke=t;save()})},
+ usual(){open('<h2>Genelde nasıl?</h2><p class="mut">Olmasını istediğin değil, son günlerde gerçekten uykuya daldığı saat.</p>'+fld('Gece uykusuna daldığı saat','bed','time',S.usual?.bed||'','required')+ok,f=>{const v=f.get('bed'),m=toNoon(v);if(m<300||m>870)return'Gece uykusu için 17.00 ile 02.30 arasında bir saat yaz.';S.usual={bed:v};save()})},manualNurse(){manualNurse()},grow(){growForm()},addSleep(){const b=day===dkey(Date.now())?Date.now()-HR:dstart(day)+14*HR;editSleep({id:uid(),type:'sleep',t:b-HR,end:b},1)},
  edit(v){const e=S.ev.find(x=>x.id===v);if(e)editEv(e)},del(v){const e=S.ev.find(x=>x.id===v);if(e){put({...e,del:1});close();toast('Silindi')}},
  dprev(){day=addDay(day,-1)},dnext(){if(day<dkey(Date.now()))day=addDay(day,1)},sub(v){sub=v},msage(v){msAge=+v},
  planStart(){S.plan={start:dkey(Date.now())};save()},planStop(){if(confirm('Plan kapatılsın mı? Kayıtların kalır.')){S.plan=null;save()}},planBack(){S.plan.start=addDay(S.plan.start,1);if(S.plan.start>dkey(Date.now()))S.plan.start=dkey(Date.now());save()},
